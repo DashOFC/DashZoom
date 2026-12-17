@@ -15,7 +15,7 @@ namespace ZoomMod
         public static void Prefix() => ZoomState.ResetAll();
     }
 
-    // Garante o reset quando o jogador entra no duto
+    // Garante o reset quando alguém é morto
     [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.MurderPlayer))]
     internal static class MurderPatch
     {
