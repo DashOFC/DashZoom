@@ -6,18 +6,13 @@
     <AssemblyName>ZoomMod</AssemblyName>
     <RootNamespace>ZoomMod</RootNamespace>
     <Nullable>disable</Nullable>
-    <!-- Troque pelo caminho do seu Among Us -->
-    <AmongUsDir>C:\Program Files (x86)\Steam\steamapps\common\Among Us</AmongUsDir>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" IncludeAssets="compile" />
+    <PackageReference Include="AmongUs.GameLibs.Steam" Version="*" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.Unity.IL2CPP" Version="6.0.0-be.*" PrivateAssets="all" ExcludeAssets="runtime;native" />
     <PackageReference Include="BepInEx.AutoPlugin" Version="1.1.0" PrivateAssets="all" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- DLLs geradas pelo BepInEx (rode o jogo uma vez com o BepInEx instalado) -->
-    <Reference Include="$(AmongUsDir)\BepInEx\interop\*.dll" Private="false" />
+    <PackageReference Include="BepInEx.IL2CPP.MSBuild" Version="2.1.0-rc.1" PrivateAssets="all" ExcludeAssets="runtime" />
   </ItemGroup>
 
 </Project>
