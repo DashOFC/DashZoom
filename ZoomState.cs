@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -9,12 +10,22 @@ namespace ZoomMod
         public const float Step = 0.1f;     // 10% por "clique" do scroll
         public const float MaxZoom = 3f;    // 300% máximo
 
-        public static float Zoom = 1f;      // 1.0 = 100%
+        // true  = ao fechar a task, o zoom volta ao que você estava usando
+        // false = ao fechar a task, o zoom continua em 100%
+        public static bool VoltarZoomDepoisDaTask = true;
+
+        public static float Wanted = 1f;    // zoom que o jogador escolheu com o scroll
+        public static float Zoom = 1f;      // zoom realmente aplicado agora (1.0 = 100%)
         private static float _applied = 1f;
 
         private static Vector3? _shadowBase;
         private static TextMeshPro _label;
         private static Vector3 _labelBaseScale;
+
+        private static readonly Dictionary<int, float> _camBase = new Dictionary<int, float>();
+        private static bool _loggedCameras;
+        private static readonly BepInEx.Logging.ManualLogSource Log =
+            BepInEx.Logging.Logger.CreateLogSource("ZoomMod");
 
         // Regras de quando o zoom pode ser usado
         public static bool CanZoom()
@@ -33,20 +44,31 @@ namespace ZoomMod
             var hud = HudManager.Instance;
             if (hud == null || Camera.main == null) return;
 
-            // Se não pode usar zoom, volta ao normal automaticamente
-            if (!CanZoom())
+            bool can = CanZoom();
+            bool inTask = Minigame.Instance != null;
+
+            if (!can)
             {
-                Zoom = 1f;
+                // duto, reunião, ejeção ou morto: zoom volta ao normal
+                Wanted = 1f;
             }
-            else
+            else if (!inTask)
             {
                 float scroll = Input.mouseScrollDelta.y;
                 if (scroll != 0f)
                 {
                     // scroll para baixo = aumenta o zoom (vê mais área); para cima = diminui
-                    Zoom = Mathf.Clamp(Zoom - scroll * Step, 1f, MaxZoom);
+                    Wanted = Mathf.Clamp(Wanted - scroll * Step, 1f, MaxZoom);
                 }
             }
+            else if (!VoltarZoomDepoisDaTask)
+            {
+                Wanted = 1f;
+            }
+
+            // Com task aberta, o zoom fica em 100% (mas lembra o valor para depois)
+            float effective = (can && !inTask) ? Wanted : 1f;
+            Zoom = effective;
 
             if (!Mathf.Approximately(Zoom, _applied))
             {
@@ -68,7 +90,11 @@ namespace ZoomMod
             if (hud.UICamera != null)
                 hud.UICamera.orthographicSize = size;
 
-            // Escala a sombra para as paredes continuarem bloqueando a visão
+            // Câmeras da sombra/luz: precisam acompanhar o zoom,
+            // senão a visão aumenta e dá para ver através da parede
+            ScaleShadowCameras(z);
+
+            // Escala a sombra para cobrir a tela inteira
             if (hud.ShadowQuad != null)
             {
                 var t = hud.ShadowQuad.transform;
@@ -83,6 +109,37 @@ namespace ZoomMod
             ResolutionManager.ResolutionChanged.Invoke(
                 (float)Screen.width / Screen.height,
                 Screen.width, Screen.height, Screen.fullScreen);
+        }
+
+        private static void ScaleShadowCameras(float z)
+        {
+            var cams = Object.FindObjectsOfType<Camera>();
+
+            // Escreve no log uma vez a lista de câmeras, para ajudar a achar erros
+            if (!_loggedCameras)
+            {
+                _loggedCameras = true;
+                for (int i = 0; i < cams.Length; i++)
+                {
+                    var c = cams[i];
+                    if (c == null) continue;
+                    Log.LogInfo($"Camera: '{c.name}' ortho={c.orthographic} size={c.orthographicSize} enabled={c.enabled}");
+                }
+            }
+
+            for (int i = 0; i < cams.Length; i++)
+            {
+                var cam = cams[i];
+                if (cam == null || cam == Camera.main) continue;
+                if (!cam.orthographic) continue;
+
+                string n = cam.name.ToLowerInvariant();
+                if (!n.Contains("shadow") && !n.Contains("light")) continue;
+
+                int id = cam.GetInstanceID();
+                if (!_camBase.ContainsKey(id)) _camBase[id] = cam.orthographicSize;
+                cam.orthographicSize = _camBase[id] * z;
+            }
         }
 
         private static void UpdateLabel(HudManager hud)
@@ -120,6 +177,7 @@ namespace ZoomMod
 
         public static void ResetAll()
         {
+            Wanted = 1f;
             Zoom = 1f;
         }
     }
