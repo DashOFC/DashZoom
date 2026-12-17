@@ -14,11 +14,4 @@ namespace ZoomMod
     {
         public static void Prefix() => ZoomState.ResetAll();
     }
-
-    // Garante o reset quando alguém é morto
-    [HarmonyPatch(typeof(PlayerControl), nameof(PlayerControl.MurderPlayer))]
-    internal static class MurderPatch
-    {
-        public static void Postfix() => ZoomState.ResetAll();
-    }
 }
