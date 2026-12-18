@@ -27,12 +27,22 @@ namespace ZoomMod
         private static readonly BepInEx.Logging.ManualLogSource Log =
             BepInEx.Logging.Logger.CreateLogSource("ZoomMod");
 
+        // Estamos numa partida de verdade (não no lobby)?
+        private static bool InMatch()
+        {
+            if (LobbyBehaviour.Instance != null) return false;   // lobby
+            if (ShipStatus.Instance == null) return false;       // sem mapa carregado
+            if (IntroCutscene.Instance != null) return false;    // cena de introdução
+            return true;
+        }
+
         // Regras de quando o zoom pode ser usado
         public static bool CanZoom()
         {
+            if (!InMatch()) return false;                       // sem zoom no lobby
             var p = PlayerControl.LocalPlayer;
             if (p == null || p.Data == null) return false;
-            if (p.Data.IsDead) return false;                    // fantasma: outro mod cuida
+            if (p.Data.IsDead) return false;                    // morto: sem zoom
             if (p.inVent || p.walkingToVent) return false;      // sem zoom nos dutos
             if (MeetingHud.Instance != null) return false;      // sem zoom na reunião
             if (ExileController.Instance != null) return false; // sem zoom na ejeção
@@ -49,7 +59,7 @@ namespace ZoomMod
 
             if (!can)
             {
-                // duto, reunião, ejeção ou morto: zoom volta ao normal
+                // lobby, duto, reunião, ejeção ou morto: zoom volta ao normal
                 Wanted = 1f;
             }
             else if (!inTask)
